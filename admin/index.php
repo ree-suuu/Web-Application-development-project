@@ -200,6 +200,7 @@ $brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Cera
                     <th>Items</th>
                     <th>Total</th>
                     <th>Status</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="adminOrdersBody"></tbody>

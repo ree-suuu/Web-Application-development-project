@@ -359,45 +359,327 @@
       showToast('Your cart is empty.', 'error');
       return;
     }
-    const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const vat = Math.round(subtotal * 0.13);
-    const total = subtotal + vat;
+
+    const totalCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+    const totalAmount = cart.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0);
     const user = getCurrentUser();
-    const order = {
-      orderId: 'KLAY-' + Math.floor(100000 + Math.random() * 900000),
-      date: new Date().toLocaleString('en-NP'),
-      customer: user ? user.name : 'Guest Customer',
-      email: user ? user.email : 'Walk-in / Demo Order',
-      items: cart,
-      subtotal,
-      vat,
-      total
+    const orderId = 'KLAY-' + Math.floor(100000 + Math.random() * 900000);
+    const currentDate = new Date().toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric'
+    });
+
+    const customer = {
+      name: (user && user.name) ? user.name : '',
+      email: (user && user.email) ? user.email : '',
+      phone: (user && user.phone) ? user.phone : '',
+      city: 'Kathmandu Valley',
+      street: '',
+      province: 'Bagmati Province'
     };
-    saveJson(LAST_ORDER_KEY, order);
-    const existingOrders = loadJson(ORDERS_KEY, []);
-    existingOrders.unshift({ ...order, status: 'Pending' });
-    saveJson(ORDERS_KEY, existingOrders);
+
+    let paymentMethod = 'esewa';
+
+    const origin = window.location.origin || 'http://localhost';
+    const esewaPayload = `${origin}/d2-frontend/bill.php?orderId=${encodeURIComponent(orderId)}`;
+    let qrSvgHtml = '<div class="qr-fallback-box"><span>QR Code Ready</span></div>';
+    if (typeof window.generateQRMatrix === 'function' && typeof window.renderQRAsSVGPath === 'function') {
+      try {
+        const matrix = window.generateQRMatrix(esewaPayload);
+        const qr = window.renderQRAsSVGPath(matrix);
+        qrSvgHtml = `
+          <div class="qr-svg-wrapper">
+            <svg viewBox="0 0 ${qr.size} ${qr.size}" class="esewa-qr-svg" shape-rendering="crispEdges">
+              <path d="${qr.path}" fill="#1D231F" />
+            </svg>
+            <div class="qr-center-emblem"><span>e</span></div>
+          </div>
+        `;
+      } catch (e) {
+        // fallback already set
+      }
+    }
 
     closeCartDrawer();
     const content = document.getElementById('billReceiptContent');
     const backdrop = document.getElementById('billModalBackdrop');
     if (!content || !backdrop) return;
 
-    content.innerHTML = buildBillHtml(order, true);
+    function buildPaymentSectionHtml() {
+      if (paymentMethod === 'esewa') {
+        return `
+          <div class="esewa-qr-container">
+            <div class="esewa-qr-header">
+              <div class="esewa-logo-badge">
+                <span class="esewa-icon">e</span>
+                <span class="esewa-text">eSewa</span>
+              </div>
+              <div class="esewa-bill-details">
+                <span class="esewa-scan-instruction">Scan with eSewa Mobile App</span>
+                <strong class="esewa-payable-val">NPR ${totalAmount.toLocaleString('en-IN')}</strong>
+              </div>
+            </div>
+
+            <div class="esewa-qr-box">
+              ${qrSvgHtml}
+              <p class="qr-caption">
+                Bill Order: <strong>#${escapeHtml(orderId)}</strong> &bull; Amount: <strong>${formatNPR(totalAmount)}</strong>
+              </p>
+            </div>
+
+            <div class="esewa-fallback-row">
+              <button type="button" class="esewa-done-proceed-btn" id="confirmCheckoutBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                Done &amp; Proceed (Confirm Checkout)
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const btnLabel =
+        paymentMethod === 'cod'
+          ? `Confirm Order (Cash on Delivery) • ${formatNPR(totalAmount)}`
+          : `Pay with Khalti • ${formatNPR(totalAmount)}`;
+
+      return `
+        <div class="bill-actions-row">
+          <button type="button" class="bill-primary-btn" id="confirmCheckoutBtn">${btnLabel}</button>
+          <button type="button" class="bill-secondary-btn" id="billBackToCartBtn">Back to Cart</button>
+        </div>
+      `;
+    }
+
+    function renderConfirmedView(order) {
+      const methodLabel =
+        order.paymentMethod === 'esewa'
+          ? 'eSewa Digital Pay (Verified)'
+          : order.paymentMethod === 'cod'
+          ? 'Cash on Delivery (COD)'
+          : 'Khalti';
+
+      content.innerHTML = `
+        <div class="order-confirmed-view">
+          <div class="order-success-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+          </div>
+          <span class="order-kicker">ORDER CONFIRMED</span>
+          <h2>Thank You, ${escapeHtml(order.customer)}!</h2>
+          <p class="order-subtext">
+            Your order <strong>#${escapeHtml(order.orderId)}</strong> is confirmed. We are packaging your genuine cookware for doorstep delivery across Nepal.
+          </p>
+
+          <div class="order-meta-box">
+            <div class="meta-row">
+              <span>Total Bill Paid:</span>
+              <strong class="text-terracotta">${formatNPR(order.total)}</strong>
+            </div>
+            <div class="meta-row">
+              <span>Payment Method:</span>
+              <strong>${escapeHtml(methodLabel)}</strong>
+            </div>
+            <div class="meta-row">
+              <span>Delivery Address:</span>
+              <span>${escapeHtml(order.city)}</span>
+            </div>
+            <div class="meta-row">
+              <span>Contact Phone:</span>
+              <span>${escapeHtml(order.phone)}</span>
+            </div>
+          </div>
+
+          <button type="button" class="bill-primary-btn" id="billFinishOrderBtn">Back to Store</button>
+        </div>
+      `;
+
+      const finishBtn = document.getElementById('billFinishOrderBtn');
+      if (finishBtn) {
+        finishBtn.addEventListener('click', () => {
+          saveCart([]);
+          backdrop.hidden = true;
+          showToast(`Order #${order.orderId} confirmed!`, 'success');
+        });
+      }
+    }
+
+    function wirePaymentEvents() {
+      const confirmBtn = document.getElementById('confirmCheckoutBtn');
+      if (confirmBtn) {
+        confirmBtn.addEventListener('click', () => {
+          const order = {
+            orderId: orderId,
+            date: currentDate,
+            customer: customer.name.trim() || 'Guest Customer',
+            email: customer.email.trim() || 'Walk-in / Demo Order',
+            phone: customer.phone.trim() || 'N/A',
+            city: customer.city.trim() || 'Kathmandu Valley',
+            paymentMethod: paymentMethod,
+            items: cart,
+            subtotal: totalAmount,
+            vat: 0,
+            total: totalAmount
+          };
+          saveJson(LAST_ORDER_KEY, order);
+          const existingOrders = loadJson(ORDERS_KEY, []);
+          existingOrders.unshift({ ...order, status: 'Pending' });
+          saveJson(ORDERS_KEY, existingOrders);
+          renderConfirmedView(order);
+        });
+      }
+
+      const backBtn = document.getElementById('billBackToCartBtn');
+      if (backBtn) {
+        backBtn.addEventListener('click', () => {
+          backdrop.hidden = true;
+          openCartDrawer();
+        });
+      }
+    }
+
+    const itemRows = cart
+      .map(
+        (item) => `
+        <tr>
+          <td class="td-item">
+            <div class="bill-item-cell">
+              <img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="bill-item-thumb" />
+              <div class="bill-item-meta">
+                <span class="bill-item-brand">${escapeHtml(item.brand || '')}</span>
+                <span class="bill-item-name">${escapeHtml(item.name)}</span>
+              </div>
+            </div>
+          </td>
+          <td class="td-price">${formatNPR(item.price)}</td>
+          <td class="td-qty">${item.quantity}</td>
+          <td class="td-total">${formatNPR(Number(item.price) * item.quantity)}</td>
+        </tr>
+      `
+      )
+      .join('');
+
+    content.innerHTML = `
+      <div class="bill-content-scroll">
+        <div class="bill-header">
+          <div class="bill-brand">
+            <img src="assets/images/KLAY_hero.png" alt="KLAY" class="bill-logo-img" />
+            <span class="bill-tagline">Authentic Nepali Utensils &amp; Appliances</span>
+          </div>
+          <div class="bill-meta-header">
+            <span class="invoice-badge">OFFICIAL BILL</span>
+            <span class="bill-invoice-num">#${escapeHtml(orderId)}</span>
+            <span class="bill-date">${escapeHtml(currentDate)}</span>
+          </div>
+        </div>
+
+        <div class="bill-divider"></div>
+
+        <div class="checkout-customer-section">
+          <h4 class="section-title">Delivery &amp; Customer Details</h4>
+          <div class="customer-form-grid">
+            <div class="form-field">
+              <label for="checkout-name">Full Name</label>
+              <input type="text" id="checkout-name" name="name" value="${escapeHtml(customer.name)}" placeholder="e.g. Rishu Prajapati" required />
+            </div>
+            <div class="form-field">
+              <label for="checkout-phone">Mobile / Phone</label>
+              <input type="tel" id="checkout-phone" name="phone" value="${escapeHtml(customer.phone)}" placeholder="e.g. 9841234567" required />
+            </div>
+            <div class="form-field">
+              <label for="checkout-email">Email Address</label>
+              <input type="email" id="checkout-email" name="email" value="${escapeHtml(customer.email)}" placeholder="e.g. rishu@example.com" required />
+            </div>
+            <div class="form-field">
+              <label for="checkout-city">Delivery City / Area</label>
+              <input type="text" id="checkout-city" name="city" value="${escapeHtml(customer.city)}" placeholder="e.g. Kathmandu Valley, Lalitpur, Pokhara" required />
+            </div>
+          </div>
+        </div>
+
+        <div class="bill-table-wrapper">
+          <table class="bill-table">
+            <thead>
+              <tr>
+                <th class="th-item">Purchased Product</th>
+                <th class="th-price">Rate</th>
+                <th class="th-qty">Qty</th>
+                <th class="th-total">Total</th>
+              </tr>
+            </thead>
+            <tbody>${itemRows}</tbody>
+          </table>
+        </div>
+
+        <div class="bill-calculation-box">
+          <div class="calc-row">
+            <span>Items Subtotal (${totalCount} ${totalCount === 1 ? 'item' : 'items'}):</span>
+            <span>${formatNPR(totalAmount)}</span>
+          </div>
+          <div class="calc-row">
+            <span>Fragile Packaging &amp; Delivery:</span>
+            <span class="free-tag">FREE Across Nepal</span>
+          </div>
+          <div class="calc-divider"></div>
+          <div class="calc-row grand-total-row">
+            <span>Total Bill Payable:</span>
+            <span class="grand-total-amount">${formatNPR(totalAmount)}</span>
+          </div>
+        </div>
+
+        <div class="bill-payment-section">
+          <span class="payment-label">Choose Payment Option:</span>
+          <div class="payment-pill-options">
+            <label class="payment-pill active esewa" data-payment-pill="esewa">
+              <input type="radio" name="billPayment" value="esewa" checked />
+              <span class="pill-dot esewa-dot"></span>
+              <span>eSewa (Dynamic QR &amp; Direct Pay)</span>
+            </label>
+            <label class="payment-pill" data-payment-pill="cod">
+              <input type="radio" name="billPayment" value="cod" />
+              <span>Cash on Delivery (COD)</span>
+            </label>
+            <label class="payment-pill" data-payment-pill="khalti">
+              <input type="radio" name="billPayment" value="khalti" />
+              <span>Khalti</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="billPaymentPanel">${buildPaymentSectionHtml()}</div>
+      </div>
+    `;
+
     backdrop.hidden = false;
 
-    const printBtn = content.querySelector('[data-print-bill]');
-    if (printBtn) {
-      printBtn.addEventListener('click', () => window.print());
-    }
-    const clearBtn = content.querySelector('[data-finish-order]');
-    if (clearBtn) {
-      clearBtn.addEventListener('click', () => {
-        saveCart([]);
-        backdrop.hidden = true;
-        showToast(`Order ${order.orderId} confirmed (demo receipt saved).`, 'success');
+    content.querySelectorAll('#checkout-name, #checkout-phone, #checkout-email, #checkout-city').forEach((input) => {
+      input.addEventListener('input', () => {
+        customer[input.name] = input.value;
       });
-    }
+    });
+
+    content.querySelectorAll('input[name="billPayment"]').forEach((radio) => {
+      radio.addEventListener('change', () => {
+        paymentMethod = radio.value;
+        content.querySelectorAll('[data-payment-pill]').forEach((pill) => {
+          const val = pill.dataset.paymentPill;
+          pill.className = 'payment-pill';
+          if (val === paymentMethod) {
+            pill.classList.add('active');
+            if (val === 'esewa') pill.classList.add('esewa');
+            if (val === 'khalti') pill.classList.add('khalti');
+          }
+        });
+        const panel = document.getElementById('billPaymentPanel');
+        if (panel) panel.innerHTML = buildPaymentSectionHtml();
+        wirePaymentEvents();
+      });
+    });
+
+    wirePaymentEvents();
   }
 
   function buildBillHtml(order, showModalActions) {
@@ -450,12 +732,32 @@
     const grid = document.getElementById('shopProductsGrid');
     if (!grid) return;
 
+    const MIN_PRICE = 300;
+    const MAX_PRICE = 6000;
+
+    const MATERIAL_KEYWORDS = {
+      'stainless-steel': ['stainless', 'steel'],
+      aluminium: ['aluminium', 'aluminum', 'anodised', 'anodized'],
+      'terracotta-clay': ['ceramic', 'clay', 'earthen', 'terracotta'],
+      'induction-base': ['induction'],
+      'insulated-plastic': ['insulated', 'bpa', 'plastic', 'thermal']
+    };
+
+    const MATERIAL_LABELS = {
+      'stainless-steel': 'Stainless Steel',
+      aluminium: 'Aluminium Cookware',
+      'terracotta-clay': 'Terracotta & Ceramic',
+      'induction-base': 'Induction Compatible',
+      'insulated-plastic': 'Insulated / BPA-Free'
+    };
+
     const params = new URLSearchParams(window.location.search);
     const state = {
       categories: params.get('category') ? [params.get('category')] : [],
       brands: params.get('brand') ? [params.get('brand')] : [],
-      maxPrice: 6000,
-      material: '',
+      minPrice: MIN_PRICE,
+      maxPrice: MAX_PRICE,
+      materials: [],
       stock: 'all',
       sort: 'featured',
       search: ''
@@ -463,15 +765,70 @@
 
     const searchInput = document.getElementById('shopSearchInput');
     const sortSelect = document.getElementById('shopSortSelect');
-    const priceRange = document.getElementById('shopPriceRange');
-    const priceLabel = document.getElementById('shopPriceMaxLabel');
-    const stockSelect = document.getElementById('shopStockSelect');
+    const minSlider = document.getElementById('shopPriceMinSlider');
+    const maxSlider = document.getElementById('shopPriceMaxSlider');
+    const sliderRange = document.getElementById('shopPriceSliderRange');
+    const minInput = document.getElementById('shopPriceMinInput');
+    const maxInput = document.getElementById('shopPriceMaxInput');
+    const priceForm = document.getElementById('shopPriceForm');
     const resetBtn = document.getElementById('shopResetFiltersBtn');
+    const activeBadge = document.getElementById('activeFilterBadge');
     const resultsMeta = document.getElementById('shopResultsMeta');
     const chipsBar = document.getElementById('activeFilterChips');
     const mobileFilterBtn = document.getElementById('mobileFilterOpenBtn');
+    const sidebarColumn = document.getElementById('shopSidebarColumn');
     const sidebar = document.getElementById('shopSidebarPanel');
     const sidebarClose = document.getElementById('shopSidebarCloseBtn');
+    const sidebarBackdrop = document.getElementById('shopFilterBackdrop');
+
+    // Populate live counts in the sidebar (matching React ShopFilterSidebar.jsx)
+    document.querySelectorAll('[data-count-category]').forEach((el) => {
+      const catId = el.dataset.countCategory;
+      const count = PRODUCTS.filter((p) => p.category === catId).length;
+      el.textContent = `(${count})`;
+    });
+
+    document.querySelectorAll('[data-count-brand]').forEach((el) => {
+      const brandName = el.dataset.countBrand.toLowerCase();
+      const count = PRODUCTS.filter((p) => (p.brand || '').toLowerCase() === brandName).length;
+      el.textContent = `(${count})`;
+    });
+
+    document.querySelectorAll('[data-count-material]').forEach((el) => {
+      const matId = el.dataset.countMaterial;
+      const keywords = MATERIAL_KEYWORDS[matId] || [];
+      const count = PRODUCTS.filter((p) => {
+        const text = `${p.name} ${p.specs || ''} ${p.description || ''} ${p.material || ''}`.toLowerCase();
+        return keywords.some((kw) => text.includes(kw));
+      }).length;
+      el.textContent = `(${count})`;
+    });
+
+    // Collapsible accordion sections
+    document.querySelectorAll('[data-toggle-section]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.toggleSection;
+        const body = document.querySelector(`[data-section-body="${key}"]`);
+        const chevron = btn.querySelector('.filter-chevron-icon');
+        const isExpanded = btn.getAttribute('aria-expanded') === 'true';
+        btn.setAttribute('aria-expanded', String(!isExpanded));
+        if (body) body.style.display = isExpanded ? 'none' : '';
+        if (chevron) chevron.classList.toggle('expanded', !isExpanded);
+      });
+    });
+
+    function syncPriceUI() {
+      const minPct = ((state.minPrice - MIN_PRICE) / (MAX_PRICE - MIN_PRICE)) * 100;
+      const maxPct = ((state.maxPrice - MIN_PRICE) / (MAX_PRICE - MIN_PRICE)) * 100;
+      if (sliderRange) {
+        sliderRange.style.left = `${Math.max(0, Math.min(100, minPct))}%`;
+        sliderRange.style.width = `${Math.max(0, Math.min(100, maxPct - minPct))}%`;
+      }
+      if (minSlider) minSlider.value = String(state.minPrice);
+      if (maxSlider) maxSlider.value = String(state.maxPrice);
+      if (minInput) minInput.value = String(state.minPrice);
+      if (maxInput) maxInput.value = String(state.maxPrice);
+    }
 
     // Sync initial checkboxes from URL params
     document.querySelectorAll('[data-filter-category]').forEach((cb) => {
@@ -496,9 +853,12 @@
       });
     });
 
-    document.querySelectorAll('[data-filter-material]').forEach((radio) => {
-      radio.addEventListener('change', () => {
-        state.material = radio.value;
+    document.querySelectorAll('[data-filter-material]').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const val = cb.dataset.filterMaterial;
+        state.materials = cb.checked
+          ? [...new Set([...state.materials, val])]
+          : state.materials.filter((m) => m !== val);
         render();
       });
     });
@@ -517,17 +877,35 @@
       });
     }
 
-    if (priceRange && priceLabel) {
-      priceRange.addEventListener('input', () => {
-        state.maxPrice = Number(priceRange.value);
-        priceLabel.textContent = formatNPR(state.maxPrice);
+    if (minSlider) {
+      minSlider.addEventListener('input', () => {
+        state.minPrice = Math.min(Number(minSlider.value), state.maxPrice - 100);
+        syncPriceUI();
         render();
       });
     }
 
-    if (stockSelect) {
-      stockSelect.addEventListener('change', () => {
-        state.stock = stockSelect.value;
+    if (maxSlider) {
+      maxSlider.addEventListener('input', () => {
+        state.maxPrice = Math.max(Number(maxSlider.value), state.minPrice + 100);
+        syncPriceUI();
+        render();
+      });
+    }
+
+    if (priceForm) {
+      priceForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        let min = Number(minInput && minInput.value) || MIN_PRICE;
+        let max = Number(maxInput && maxInput.value) || MAX_PRICE;
+        if (min > max) {
+          const temp = min;
+          min = max;
+          max = temp;
+        }
+        state.minPrice = Math.max(MIN_PRICE, min);
+        state.maxPrice = Math.min(MAX_PRICE, max);
+        syncPriceUI();
         render();
       });
     }
@@ -536,32 +914,39 @@
       resetBtn.addEventListener('click', resetFilters);
     }
 
-    if (mobileFilterBtn && sidebar) {
-      mobileFilterBtn.addEventListener('click', () => sidebar.classList.add('open-mobile'));
+    function openMobileFilters() {
+      if (sidebarColumn) sidebarColumn.classList.add('mobile-open');
+      if (sidebar) sidebar.classList.add('filter-sidebar-mobile-open');
+      if (sidebarBackdrop) sidebarBackdrop.style.display = 'block';
     }
-    if (sidebarClose && sidebar) {
-      sidebarClose.addEventListener('click', () => sidebar.classList.remove('open-mobile'));
+
+    function closeMobileFilters() {
+      if (sidebarColumn) sidebarColumn.classList.remove('mobile-open');
+      if (sidebar) sidebar.classList.remove('filter-sidebar-mobile-open');
+      if (sidebarBackdrop) sidebarBackdrop.style.display = 'none';
     }
+
+    if (mobileFilterBtn) mobileFilterBtn.addEventListener('click', openMobileFilters);
+    if (sidebarClose) sidebarClose.addEventListener('click', closeMobileFilters);
+    if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeMobileFilters);
 
     function resetFilters() {
       state.categories = [];
       state.brands = [];
-      state.maxPrice = 6000;
-      state.material = '';
+      state.minPrice = MIN_PRICE;
+      state.maxPrice = MAX_PRICE;
+      state.materials = [];
       state.stock = 'all';
       state.sort = 'featured';
       state.search = '';
       if (searchInput) searchInput.value = '';
       if (sortSelect) sortSelect.value = 'featured';
-      if (priceRange) priceRange.value = '6000';
-      if (priceLabel) priceLabel.textContent = formatNPR(6000);
-      if (stockSelect) stockSelect.value = 'all';
-      document.querySelectorAll('[data-filter-category], [data-filter-brand]').forEach((cb) => {
-        cb.checked = false;
-      });
-      document.querySelectorAll('[data-filter-material]').forEach((r) => {
-        r.checked = r.value === '';
-      });
+      syncPriceUI();
+      document
+        .querySelectorAll('[data-filter-category], [data-filter-brand], [data-filter-material]')
+        .forEach((cb) => {
+          cb.checked = false;
+        });
       window.history.replaceState({}, '', 'shop.php');
       render();
     }
@@ -607,6 +992,14 @@
       });
     }
 
+    function getActiveFilterCount() {
+      let count = state.categories.length + state.brands.length + state.materials.length;
+      if (state.minPrice > MIN_PRICE || state.maxPrice < MAX_PRICE) count++;
+      if (state.stock !== 'all') count++;
+      if (state.search) count++;
+      return count;
+    }
+
     function getFilteredProducts() {
       let list = [...PRODUCTS];
 
@@ -626,26 +1019,15 @@
           state.brands.some((b) => b.toLowerCase() === (p.brand || '').toLowerCase())
         );
       }
-      list = list.filter((p) => p.price <= state.maxPrice);
+      list = list.filter((p) => p.price >= state.minPrice && p.price <= state.maxPrice);
 
-      if (state.stock === 'in-stock') {
-        list = list.filter((p) => (typeof p.stock === 'number' ? p.stock : 10) > 0);
-      } else if (state.stock === 'out-of-stock') {
-        list = list.filter((p) => (typeof p.stock === 'number' ? p.stock : 10) <= 0);
-      }
-
-      if (state.material) {
-        const map = {
-          'stainless-steel': ['stainless', 'steel'],
-          aluminium: ['aluminium', 'aluminum', 'anodised', 'anodized'],
-          'terracotta-clay': ['ceramic', 'clay', 'earthen', 'terracotta'],
-          'induction-base': ['induction'],
-          'insulated-plastic': ['insulated', 'bpa', 'plastic', 'thermal']
-        };
-        const keywords = map[state.material] || [];
+      if (state.materials.length > 0) {
         list = list.filter((p) => {
-          const text = `${p.name} ${p.specs || ''} ${p.description || ''}`.toLowerCase();
-          return keywords.some((kw) => text.includes(kw));
+          const text = `${p.name} ${p.specs || ''} ${p.description || ''} ${p.material || ''}`.toLowerCase();
+          return state.materials.some((matId) => {
+            const keywords = MATERIAL_KEYWORDS[matId] || [];
+            return keywords.some((kw) => text.includes(kw));
+          });
         });
       }
 
@@ -657,35 +1039,109 @@
     }
 
     function renderChips() {
-      if (!chipsBar) return;
-      const chips = [];
-      state.categories.forEach((cat) => {
-        chips.push(`<span class="filter-chip">${escapeHtml(getCategoryLabel(cat))}</span>`);
-      });
-      state.brands.forEach((brand) => {
-        chips.push(`<span class="filter-chip">${escapeHtml(brand)}</span>`);
-      });
-      if (state.maxPrice < 6000) {
-        chips.push(`<span class="filter-chip">Up to ${formatNPR(state.maxPrice)}</span>`);
+      const sidebarCount =
+        state.categories.length +
+        state.brands.length +
+        state.materials.length +
+        (state.minPrice > MIN_PRICE || state.maxPrice < MAX_PRICE ? 1 : 0);
+
+      if (activeBadge) {
+        activeBadge.textContent = String(sidebarCount);
+        activeBadge.style.display = sidebarCount > 0 ? 'inline-block' : 'none';
       }
-      if (state.material) {
-        chips.push(`<span class="filter-chip">${escapeHtml(state.material)}</span>`);
-      }
-      if (state.search) {
-        chips.push(`<span class="filter-chip">"${escapeHtml(state.search)}"</span>`);
+      if (resetBtn) {
+        resetBtn.style.display = sidebarCount > 0 ? 'inline-block' : 'none';
       }
 
-      if (chips.length === 0) {
+      if (!chipsBar) return;
+      const totalActive = getActiveFilterCount();
+      if (totalActive === 0) {
         chipsBar.style.display = 'none';
         chipsBar.innerHTML = '';
         return;
       }
+
+      const chips = [];
+      state.categories.forEach((cat) => {
+        chips.push(
+          `<button type="button" class="filter-chip" data-remove-cat="${escapeHtml(cat)}">${escapeHtml(getCategoryLabel(cat))} &#x2715;</button>`
+        );
+      });
+      state.brands.forEach((brand) => {
+        chips.push(
+          `<button type="button" class="filter-chip" data-remove-brand="${escapeHtml(brand)}">${escapeHtml(brand)} &#x2715;</button>`
+        );
+      });
+      if (state.minPrice > MIN_PRICE || state.maxPrice < MAX_PRICE) {
+        chips.push(
+          `<button type="button" class="filter-chip" data-remove-price>Rs. ${state.minPrice} - Rs. ${state.maxPrice} &#x2715;</button>`
+        );
+      }
+      state.materials.forEach((mat) => {
+        chips.push(
+          `<button type="button" class="filter-chip" data-remove-mat="${escapeHtml(mat)}">${escapeHtml(MATERIAL_LABELS[mat] || mat)} &#x2715;</button>`
+        );
+      });
+      if (state.search) {
+        chips.push(
+          `<button type="button" class="filter-chip" data-remove-search>"${escapeHtml(state.search)}" &#x2715;</button>`
+        );
+      }
+      chips.push(`<button type="button" class="clear-all-chip" data-clear-all>Clear All</button>`);
+
       chipsBar.style.display = 'flex';
       chipsBar.innerHTML = `
         <span class="active-filters-label">Active Filters:</span>
         <div class="active-chips-list">${chips.join('')}</div>
       `;
+
+      chipsBar.querySelectorAll('[data-remove-cat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.removeCat;
+          state.categories = state.categories.filter((c) => c !== val);
+          const cb = document.querySelector(`[data-filter-category="${val}"]`);
+          if (cb) cb.checked = false;
+          render();
+        });
+      });
+      chipsBar.querySelectorAll('[data-remove-brand]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.removeBrand;
+          state.brands = state.brands.filter((b) => b !== val);
+          const cb = document.querySelector(`[data-filter-brand="${val}"]`);
+          if (cb) cb.checked = false;
+          render();
+        });
+      });
+      chipsBar.querySelectorAll('[data-remove-price]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.minPrice = MIN_PRICE;
+          state.maxPrice = MAX_PRICE;
+          syncPriceUI();
+          render();
+        });
+      });
+      chipsBar.querySelectorAll('[data-remove-mat]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.removeMat;
+          state.materials = state.materials.filter((m) => m !== val);
+          const cb = document.querySelector(`[data-filter-material="${val}"]`);
+          if (cb) cb.checked = false;
+          render();
+        });
+      });
+      chipsBar.querySelectorAll('[data-remove-search]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.search = '';
+          if (searchInput) searchInput.value = '';
+          render();
+        });
+      });
+      const clearAll = chipsBar.querySelector('[data-clear-all]');
+      if (clearAll) clearAll.addEventListener('click', resetFilters);
     }
+
+    syncPriceUI();
 
     function render() {
       const items = getFilteredProducts();

@@ -16,15 +16,23 @@ $categories = [
   ['id' => 'kitchen-rack', 'label' => 'Kitchen Rack'],
 ];
 
-$brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Ceramics', 'Famous Steel'];
+$brands = [
+  ['name' => 'Baltra', 'logo' => 'assets/images/baltra/baltra.png'],
+  ['name' => 'Hawkins', 'logo' => 'assets/images/hawkins/hawkins.png'],
+  ['name' => 'Diamond', 'logo' => 'assets/images/diamond/diamond.png'],
+  ['name' => 'Wega', 'logo' => 'assets/images/wega/wega.png'],
+  ['name' => 'Bagmati', 'logo' => 'assets/images/bagmati/bagmati.png'],
+  ['name' => 'GEM', 'logo' => 'assets/images/gem/gem.png'],
+  ['name' => 'Thimi Ceramics', 'logo' => 'assets/images/ceramics/ceramics.png'],
+  ['name' => 'Famous Steel', 'logo' => 'assets/images/famous/famous.png'],
+];
 
 $materials = [
-  ['value' => '', 'label' => 'All Materials'],
-  ['value' => 'stainless-steel', 'label' => 'Stainless Steel'],
-  ['value' => 'aluminium', 'label' => 'Aluminium'],
-  ['value' => 'terracotta-clay', 'label' => 'Terracotta / Ceramic'],
-  ['value' => 'induction-base', 'label' => 'Induction Base'],
-  ['value' => 'insulated-plastic', 'label' => 'Insulated / BPA-Free'],
+  ['id' => 'stainless-steel', 'label' => 'Stainless Steel'],
+  ['id' => 'aluminium', 'label' => 'Aluminium Cookware'],
+  ['id' => 'terracotta-clay', 'label' => 'Terracotta & Ceramic'],
+  ['id' => 'induction-base', 'label' => 'Induction Compatible'],
+  ['id' => 'insulated-plastic', 'label' => 'Insulated / BPA-Free'],
 ];
 
 require __DIR__ . '/includes/header.php';
@@ -51,79 +59,153 @@ require __DIR__ . '/includes/header.php';
 
   <div class="shop-layout-container">
     <!-- Left Column: Filter Sidebar -->
-    <aside class="shop-sidebar-column">
-      <div class="filter-sidebar-panel" id="shopSidebarPanel">
+    <aside class="shop-sidebar-column" id="shopSidebarColumn">
+      <div class="filter-sidebar-backdrop" id="shopFilterBackdrop" style="display:none;" aria-hidden="true"></div>
+      <div class="filter-sidebar-card" id="shopSidebarPanel" aria-label="Product Filters">
+        <!-- Sidebar Header with Clear All -->
         <div class="filter-sidebar-header">
-          <h3>Filters</h3>
-          <div style="display:flex;gap:0.5rem;align-items:center;">
-            <button type="button" class="filter-reset-btn" id="shopResetFiltersBtn">Reset</button>
-            <button type="button" class="filter-mobile-close-btn" id="shopSidebarCloseBtn" aria-label="Close filters">&times;</button>
+          <h3 class="filter-sidebar-title">
+            <span>Filters</span>
+            <span class="mobile-filter-badge" id="activeFilterBadge" style="display:none;">0</span>
+          </h3>
+          <div class="filter-header-right">
+            <button type="button" class="filter-clear-all-btn" id="shopResetFiltersBtn" style="display:none;">Clear All</button>
+            <button type="button" class="filter-mobile-close-btn" id="shopSidebarCloseBtn" aria-label="Close filters">&#x2715;</button>
           </div>
         </div>
 
-        <!-- Category Filter -->
+        <!-- SECTION 1: PRICE -->
         <div class="filter-section">
-          <h4>Category</h4>
-          <div class="filter-checkbox-list">
-            <?php foreach ($categories as $cat): ?>
-              <label class="filter-checkbox-item">
-                <input type="checkbox" data-filter-category="<?php echo htmlspecialchars($cat['id']); ?>" />
-                <span><?php echo htmlspecialchars($cat['label']); ?></span>
-              </label>
-            <?php endforeach; ?>
+          <button type="button" class="filter-section-header" data-toggle-section="price" aria-expanded="true">
+            <span>Price (Rs.)</span>
+            <span class="filter-chevron-icon expanded">&#9660;</span>
+          </button>
+          <div class="filter-section-body" data-section-body="price">
+            <div class="price-slider-wrapper">
+              <div class="price-slider-track"></div>
+              <div class="price-slider-range" id="shopPriceSliderRange" style="left:0%;width:100%;"></div>
+              <input
+                type="range"
+                id="shopPriceMinSlider"
+                min="300"
+                max="6000"
+                step="50"
+                value="300"
+                class="price-range-input"
+                aria-label="Minimum price slider"
+              />
+              <input
+                type="range"
+                id="shopPriceMaxSlider"
+                min="300"
+                max="6000"
+                step="50"
+                value="6000"
+                class="price-range-input"
+                aria-label="Maximum price slider"
+              />
+            </div>
+
+            <form class="price-inputs-row" id="shopPriceForm">
+              <input
+                type="number"
+                id="shopPriceMinInput"
+                min="300"
+                max="6000"
+                value="300"
+                class="price-number-input"
+                aria-label="Minimum price in Rs"
+              />
+              <span class="price-separator">&mdash;</span>
+              <input
+                type="number"
+                id="shopPriceMaxInput"
+                min="300"
+                max="6000"
+                value="6000"
+                class="price-number-input"
+                aria-label="Maximum price in Rs"
+              />
+              <button type="submit" class="price-ok-btn">OK</button>
+            </form>
           </div>
         </div>
 
-        <!-- Brand Filter -->
+        <!-- SECTION 2: KITCHEN CATEGORIES -->
         <div class="filter-section">
-          <h4>Brand</h4>
-          <div class="filter-checkbox-list">
-            <?php foreach ($brands as $brand): ?>
-              <label class="filter-checkbox-item">
-                <input type="checkbox" data-filter-brand="<?php echo htmlspecialchars($brand); ?>" />
-                <span><?php echo htmlspecialchars($brand); ?></span>
-              </label>
-            <?php endforeach; ?>
+          <button type="button" class="filter-section-header" data-toggle-section="category" aria-expanded="true">
+            <span>Kitchen Category</span>
+            <span class="filter-chevron-icon expanded">&#9660;</span>
+          </button>
+          <div class="filter-section-body" data-section-body="category">
+            <div class="filter-options-list">
+              <?php foreach ($categories as $cat): ?>
+                <label class="filter-option-label">
+                  <input
+                    type="checkbox"
+                    class="filter-checkbox"
+                    data-filter-category="<?php echo htmlspecialchars($cat['id']); ?>"
+                  />
+                  <span class="filter-option-name"><?php echo htmlspecialchars($cat['label']); ?></span>
+                  <span class="filter-option-count" data-count-category="<?php echo htmlspecialchars($cat['id']); ?>">(0)</span>
+                </label>
+              <?php endforeach; ?>
+            </div>
           </div>
         </div>
 
-        <!-- Max Price Filter -->
+        <!-- SECTION 3: BRANDS (With Logos) -->
         <div class="filter-section">
-          <h4>Max Price: <span id="shopPriceMaxLabel">Rs. 6,000</span></h4>
-          <input type="range" id="shopPriceRange" min="300" max="6000" step="100" value="6000" style="width:100%;" />
-          <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
-            <span>Rs. 300</span>
-            <span>Rs. 6,000</span>
+          <button type="button" class="filter-section-header" data-toggle-section="brand" aria-expanded="true">
+            <span>Brands</span>
+            <span class="filter-chevron-icon expanded">&#9660;</span>
+          </button>
+          <div class="filter-section-body" data-section-body="brand">
+            <div class="filter-options-list">
+              <?php foreach ($brands as $b): ?>
+                <label class="filter-option-label brand-filter-item">
+                  <input
+                    type="checkbox"
+                    class="filter-checkbox"
+                    data-filter-brand="<?php echo htmlspecialchars($b['name']); ?>"
+                  />
+                  <div class="brand-filter-logo-box">
+                    <img
+                      src="<?php echo htmlspecialchars($b['logo']); ?>"
+                      alt="<?php echo htmlspecialchars($b['name']); ?>"
+                      class="brand-filter-logo-img"
+                      onerror="this.parentElement.style.display='none'"
+                    />
+                  </div>
+                  <span class="filter-option-name"><?php echo htmlspecialchars($b['name']); ?></span>
+                  <span class="filter-option-count" data-count-brand="<?php echo htmlspecialchars($b['name']); ?>">(0)</span>
+                </label>
+              <?php endforeach; ?>
+            </div>
           </div>
         </div>
 
-        <!-- Material Filter -->
+        <!-- SECTION 4: MATERIAL & BUILD -->
         <div class="filter-section">
-          <h4>Material</h4>
-          <div class="filter-checkbox-list">
-            <?php foreach ($materials as $idx => $mat): ?>
-              <label class="filter-checkbox-item">
-                <input
-                  type="radio"
-                  name="materialFilter"
-                  value="<?php echo htmlspecialchars($mat['value']); ?>"
-                  data-filter-material
-                  <?php echo $idx === 0 ? 'checked' : ''; ?>
-                />
-                <span><?php echo htmlspecialchars($mat['label']); ?></span>
-              </label>
-            <?php endforeach; ?>
+          <button type="button" class="filter-section-header" data-toggle-section="material" aria-expanded="true">
+            <span>Material &amp; Build</span>
+            <span class="filter-chevron-icon expanded">&#9660;</span>
+          </button>
+          <div class="filter-section-body" data-section-body="material">
+            <div class="filter-options-list">
+              <?php foreach ($materials as $mat): ?>
+                <label class="filter-option-label">
+                  <input
+                    type="checkbox"
+                    class="filter-checkbox"
+                    data-filter-material="<?php echo htmlspecialchars($mat['id']); ?>"
+                  />
+                  <span class="filter-option-name"><?php echo htmlspecialchars($mat['label']); ?></span>
+                  <span class="filter-option-count" data-count-material="<?php echo htmlspecialchars($mat['id']); ?>">(0)</span>
+                </label>
+              <?php endforeach; ?>
+            </div>
           </div>
-        </div>
-
-        <!-- Availability Filter -->
-        <div class="filter-section">
-          <h4>Availability</h4>
-          <select id="shopStockSelect" class="sort-select-input" style="width:100%;">
-            <option value="all">All Items</option>
-            <option value="in-stock">In Stock Only</option>
-            <option value="out-of-stock">Out of Stock</option>
-          </select>
         </div>
       </div>
     </aside>

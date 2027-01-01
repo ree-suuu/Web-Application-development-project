@@ -327,7 +327,7 @@
 
     const tbody = document.getElementById('adminOrdersBody');
     if (orders.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="6" class="admin-empty-state">No orders found.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="7" class="admin-empty-state">No orders found.</td></tr>';
       return;
     }
 
@@ -358,6 +358,11 @@
                   .join('')}
               </select>
             </td>
+            <td>
+              <div class="admin-row-actions">
+                <button type="button" class="admin-action-btn danger" data-delete-order="${escapeHtml(o.orderId)}">Delete</button>
+              </div>
+            </td>
           </tr>
         `;
       })
@@ -371,6 +376,18 @@
         saveJson(ORDERS_KEY, all);
         renderOverview();
         showToast(`Order ${sel.dataset.orderStatus} marked as ${sel.value}.`);
+      });
+    });
+
+    tbody.querySelectorAll('[data-delete-order]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const orderId = btn.dataset.deleteOrder;
+        if (!window.confirm(`Delete order ${orderId}?`)) return;
+        const remaining = getOrders().filter((o) => o.orderId !== orderId);
+        saveJson(ORDERS_KEY, remaining);
+        renderOrders();
+        renderOverview();
+        showToast(`Order ${orderId} deleted.`);
       });
     });
   }

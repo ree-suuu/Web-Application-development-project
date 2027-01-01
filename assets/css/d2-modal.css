@@ -58,8 +58,7 @@
 }
 
 .cart-close-btn,
-.qty-modal-close,
-.bill-close-btn {
+.qty-modal-close {
   background: none;
   border: none;
   color: var(--text-muted);
@@ -75,8 +74,7 @@
 }
 
 .cart-close-btn:hover,
-.qty-modal-close:hover,
-.bill-close-btn:hover {
+.qty-modal-close:hover {
   background: var(--bg-subtle);
   color: var(--text-main);
 }
@@ -213,8 +211,7 @@
   box-shadow: 0 18px 45px rgba(45, 40, 37, 0.2);
 }
 
-.qty-modal-close,
-.bill-close-btn {
+.qty-modal-close {
   position: absolute;
   top: 12px;
   right: 12px;

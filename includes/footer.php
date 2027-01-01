@@ -129,10 +129,15 @@
   </div>
 
   <!-- Checkout Bill Modal -->
-  <div class="bill-modal-backdrop" id="billModalBackdrop" hidden>
-    <div class="bill-modal-dialog" role="dialog" aria-modal="true" aria-label="Order bill summary">
-      <button type="button" class="bill-close-btn" id="closeBillModalBtn" aria-label="Close bill">&times;</button>
-      <div class="bill-receipt-content" id="billReceiptContent">
+  <div class="checkout-bill-overlay" id="billModalBackdrop" hidden>
+    <div class="checkout-bill-card" role="dialog" aria-modal="true" aria-label="Order Bill &amp; Payment">
+      <button type="button" class="bill-close-btn" id="closeBillModalBtn" aria-label="Close Bill">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+      <div id="billReceiptContent" style="display:flex;flex-direction:column;overflow:hidden;min-height:0;">
         <!-- Populated dynamically by app.js -->
       </div>
     </div>
@@ -143,6 +148,7 @@
 
   <!-- Static Product Catalog & Frontend Logic -->
   <script src="assets/js/products-data.js"></script>
+  <script src="assets/js/qr-generator.js"></script>
   <script src="assets/js/app.js"></script>
 </body>
 </html>
