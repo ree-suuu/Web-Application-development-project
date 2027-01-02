@@ -23,7 +23,6 @@
             <li><a href="shop.php">Shop Appliances</a></li>
             <li><a href="about.php">About KLAY</a></li>
             <li><a href="contact.php">Contact Support</a></li>
-            <li><a href="admin/index.php">Admin Panel</a></li>
           </ul>
         </div>
 

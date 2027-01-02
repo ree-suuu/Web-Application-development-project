@@ -34,6 +34,20 @@
   margin-bottom: 1.25rem;
 }
 
+.admin-brand-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.admin-brand-logo {
+  height: 36px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  filter: brightness(0) invert(1);
+}
+
 .admin-brand-title {
   font-family: var(--font-heading);
   font-size: 1.45rem;

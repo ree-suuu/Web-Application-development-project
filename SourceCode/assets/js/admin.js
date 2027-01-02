@@ -9,6 +9,8 @@
   const ORDERS_KEY = 'klay_d2_orders';
   const INQUIRIES_KEY = 'klay_d2_inquiries';
   const CUSTOMERS_KEY = 'klay_d2_customers';
+  const USER_KEY = 'klay_d2_user';
+  const SYNC_FLAG_KEY = 'klay_d2_synced_v2';
 
   const CATEGORY_LABELS = {
     'pressure-cooker': 'Pressure Cooker',
@@ -90,7 +92,7 @@
 
   function getOrders() {
     const existing = loadJson(ORDERS_KEY, null);
-    if (Array.isArray(existing) && existing.length > 0) return existing;
+    if (Array.isArray(existing)) return existing;
     const seeded = [
       {
         orderId: 'KLAY-482104',
@@ -135,34 +137,80 @@
 
   function getInquiries() {
     const existing = loadJson(INQUIRIES_KEY, null);
-    if (Array.isArray(existing) && existing.length > 0) return existing;
+    if (Array.isArray(existing)) return existing;
     const seeded = [
       {
         id: 'inq-1',
-        name: 'Pratiksha Gurung',
-        email: 'pratiksha@gmail.com',
-        subject: 'Bulk order for cafe',
-        message: 'Do you offer wholesale pricing on 12 Thimi Ceramics teapot sets?',
-        date: '2026-12-29',
+        name: 'reesuu',
+        email: 'reesuuuh@gmail.com',
+        subject: 'Order delivery & warranty query',
+        message: 'Hi! Could you confirm the delivery time and warranty details for my recent order?',
+        date: '2027-01-01',
         status: 'Unread'
-      },
-      {
-        id: 'inq-2',
-        name: 'Ramesh Thapa',
-        email: 'ramesh.thapa@gmail.com',
-        subject: 'Warranty claim query',
-        message: 'Checking how to register warranty for the Baltra Zen-3 Mixer Grinder.',
-        date: '2026-12-31',
-        status: 'Read'
       }
     ];
     saveJson(INQUIRIES_KEY, seeded);
     return seeded;
   }
 
+  function syncLegacySeedDataOnce() {
+    try {
+      if (localStorage.getItem(SYNC_FLAG_KEY)) return;
+
+      // Replace old seeded demo senders (Pratiksha / Ramesh) with reesuu
+      const inq = loadJson(INQUIRIES_KEY, null);
+      if (Array.isArray(inq)) {
+        const filtered = inq.filter(
+          (m) =>
+            m.email !== 'pratiksha@gmail.com' &&
+            m.email !== 'ramesh.thapa@gmail.com'
+        );
+        if (filtered.length !== inq.length) {
+          if (filtered.length === 0) {
+            filtered.push({
+              id: 'inq-1',
+              name: 'reesuu',
+              email: 'reesuuuh@gmail.com',
+              subject: 'Order delivery & warranty query',
+              message: 'Hi! Could you confirm the delivery time and warranty details for my recent order?',
+              date: '2027-01-01',
+              status: 'Unread'
+            });
+          }
+          saveJson(INQUIRIES_KEY, filtered);
+        }
+      }
+
+      // Ensure customers from existing orders appear in Registered Customers
+      const orders = getOrders();
+      const customers = getCustomers();
+      const seenEmails = new Set(customers.map((c) => (c.email || '').toLowerCase()));
+      let changed = false;
+      orders.forEach((o) => {
+        const email = (o.email || '').trim();
+        const key = email.toLowerCase();
+        if (email && !seenEmails.has(key)) {
+          seenEmails.add(key);
+          customers.push({
+            name: o.customer || 'Customer',
+            email,
+            role: 'Customer',
+            joined: (o.date || '2027-01-01').slice(0, 10)
+          });
+          changed = true;
+        }
+      });
+      if (changed) saveJson(CUSTOMERS_KEY, customers);
+
+      localStorage.setItem(SYNC_FLAG_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
   function getCustomers() {
     const existing = loadJson(CUSTOMERS_KEY, null);
-    if (Array.isArray(existing) && existing.length > 0) return existing;
+    if (Array.isArray(existing)) return existing;
     const seeded = [
       { name: 'Sita Sharma', email: 'sita.sharma@gmail.com', role: 'Customer', joined: '2026-11-12' },
       { name: 'Aarav Shrestha', email: 'aarav.s@gmail.com', role: 'Customer', joined: '2026-12-03' },
@@ -456,22 +504,110 @@
     const list = getCustomers();
     const tbody = document.getElementById('adminCustomersBody');
     if (list.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="4" class="admin-empty-state">No registered customers yet.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="5" class="admin-empty-state">No registered customers yet.</td></tr>';
       return;
     }
 
     tbody.innerHTML = list
       .map(
-        (c) => `
+        (c, idx) => `
       <tr>
         <td><strong>${escapeHtml(c.name)}</strong></td>
         <td>${escapeHtml(c.email)}</td>
         <td><span class="status-pill in-stock">${escapeHtml(c.role || 'Customer')}</span></td>
         <td>${escapeHtml(c.joined || '')}</td>
+        <td>
+          <div class="admin-row-actions">
+            <button type="button" class="admin-action-btn" data-edit-customer="${idx}">Edit</button>
+            <button type="button" class="admin-action-btn danger" data-delete-customer="${idx}">Delete</button>
+          </div>
+        </td>
       </tr>
     `
       )
       .join('');
+
+    tbody.querySelectorAll('[data-edit-customer]').forEach((btn) => {
+      btn.addEventListener('click', () => openCustomerModal(Number(btn.dataset.editCustomer)));
+    });
+    tbody.querySelectorAll('[data-delete-customer]').forEach((btn) => {
+      btn.addEventListener('click', () => deleteCustomer(Number(btn.dataset.deleteCustomer)));
+    });
+  }
+
+  /* ==================== CUSTOMER CRUD MODAL ==================== */
+  function openCustomerModal(index) {
+    const list = getCustomers();
+    const customer = list[index];
+    if (!customer) return;
+    document.getElementById('custEditIndex').value = String(index);
+    document.getElementById('custName').value = customer.name || '';
+    document.getElementById('custEmail').value = customer.email || '';
+    document.getElementById('custRole').value = customer.role || 'Customer';
+    document.getElementById('custJoined').value = customer.joined || '';
+    document.getElementById('customerFormModal').hidden = false;
+  }
+
+  function closeCustomerModal() {
+    const modal = document.getElementById('customerFormModal');
+    if (modal) modal.hidden = true;
+  }
+
+  function handleSaveCustomer(e) {
+    e.preventDefault();
+    const index = Number(document.getElementById('custEditIndex').value);
+    const list = getCustomers();
+    const target = list[index];
+    if (!target) return;
+
+    const oldEmail = (target.email || '').toLowerCase();
+    const updatedCustomer = {
+      ...target,
+      name: document.getElementById('custName').value.trim(),
+      email: document.getElementById('custEmail').value.trim(),
+      role: document.getElementById('custRole').value,
+      joined: document.getElementById('custJoined').value.trim()
+    };
+
+    list[index] = updatedCustomer;
+    saveJson(CUSTOMERS_KEY, list);
+
+    // Sync active storefront session if editing the currently signed-in user
+    const activeUser = loadJson(USER_KEY, null);
+    if (activeUser && (activeUser.email || '').toLowerCase() === oldEmail) {
+      saveJson(USER_KEY, {
+        ...activeUser,
+        name: updatedCustomer.name,
+        email: updatedCustomer.email,
+        role: updatedCustomer.role
+      });
+    }
+
+    closeCustomerModal();
+    renderCustomers();
+    renderOverview();
+    showToast(`Customer "${updatedCustomer.name}" updated.`);
+  }
+
+  function deleteCustomer(index) {
+    const list = getCustomers();
+    const target = list[index];
+    if (!target) return;
+    if (!window.confirm(`Remove "${target.name}" (${target.email}) from the website?`)) return;
+
+    const oldEmail = (target.email || '').toLowerCase();
+    list.splice(index, 1);
+    saveJson(CUSTOMERS_KEY, list);
+
+    // Sign out active storefront session if deleting the currently signed-in user
+    const activeUser = loadJson(USER_KEY, null);
+    if (activeUser && (activeUser.email || '').toLowerCase() === oldEmail) {
+      localStorage.removeItem(USER_KEY);
+    }
+
+    renderCustomers();
+    renderOverview();
+    showToast(`Customer "${target.name}" removed.`);
   }
 
   /* ==================== PRODUCT CRUD MODAL ==================== */
@@ -558,6 +694,7 @@
 
   /* ==================== BOOTSTRAP ==================== */
   document.addEventListener('DOMContentLoaded', () => {
+    syncLegacySeedDataOnce();
     renderAll();
 
     document.querySelectorAll('.admin-nav-btn').forEach((btn) => {
@@ -579,6 +716,13 @@
     });
     document.getElementById('adminProductForm')?.addEventListener('submit', handleSaveProduct);
 
+    document.getElementById('closeCustomerFormBtn')?.addEventListener('click', closeCustomerModal);
+    document.getElementById('cancelCustomerFormBtn')?.addEventListener('click', closeCustomerModal);
+    document.getElementById('customerFormModal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'customerFormModal') closeCustomerModal();
+    });
+    document.getElementById('adminCustomerForm')?.addEventListener('submit', handleSaveCustomer);
+
     document.getElementById('adminProductSearch')?.addEventListener('input', renderProducts);
     document.getElementById('adminCategoryFilter')?.addEventListener('change', renderProducts);
     document.getElementById('adminOrderStatusFilter')?.addEventListener('change', renderOrders);
@@ -591,7 +735,10 @@
     });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') closeProductModal();
+      if (e.key === 'Escape') {
+        closeProductModal();
+        closeCustomerModal();
+      }
     });
   });
 })();

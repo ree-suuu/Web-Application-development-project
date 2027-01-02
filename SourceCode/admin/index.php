@@ -35,7 +35,9 @@ $brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Cera
     <!-- Left Sidebar -->
     <aside class="admin-sidebar" id="adminSidebar">
       <div class="admin-brand">
-        <span class="admin-brand-title">KLAY</span>
+        <a href="../index.php" class="admin-brand-link" title="Back to KLAY Store">
+          <img src="../assets/images/KLAY_hero.png" alt="KLAY" class="admin-brand-logo" />
+        </a>
         <span class="admin-brand-badge">Admin</span>
       </div>
 
@@ -246,6 +248,7 @@ $brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Cera
                     <th>Email</th>
                     <th>Role</th>
                     <th>Joined</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody id="adminCustomersBody"></tbody>
@@ -324,6 +327,49 @@ $brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Cera
         <div class="admin-modal-footer">
           <button type="button" class="btn btn-secondary" id="cancelProductFormBtn">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Edit Customer Modal -->
+  <div class="admin-modal-backdrop" id="customerFormModal" hidden role="dialog" aria-modal="true">
+    <div class="admin-modal-dialog">
+      <div class="admin-modal-header">
+        <h3>Edit Customer</h3>
+        <button type="button" class="bill-close-btn" style="position:static;" id="closeCustomerFormBtn" aria-label="Close">&times;</button>
+      </div>
+      <form id="adminCustomerForm">
+        <input type="hidden" id="custEditIndex" />
+        <div class="admin-form-grid">
+          <div class="admin-form-field full">
+            <label for="custName">Full Name</label>
+            <input type="text" id="custName" class="admin-input" required placeholder="Customer full name" />
+          </div>
+
+          <div class="admin-form-field full">
+            <label for="custEmail">Email Address</label>
+            <input type="email" id="custEmail" class="admin-input" required placeholder="customer@example.com" />
+          </div>
+
+          <div class="admin-form-field">
+            <label for="custRole">Role</label>
+            <select id="custRole" class="admin-select" required>
+              <option value="Customer">Customer</option>
+              <option value="VIP">VIP</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+
+          <div class="admin-form-field">
+            <label for="custJoined">Joined Date</label>
+            <input type="text" id="custJoined" class="admin-input" placeholder="YYYY-MM-DD" />
+          </div>
+        </div>
+
+        <div class="admin-modal-footer">
+          <button type="button" class="btn btn-secondary" id="cancelCustomerFormBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Changes</button>
         </div>
       </form>
     </div>
