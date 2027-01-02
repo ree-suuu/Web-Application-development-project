@@ -12,7 +12,7 @@ require __DIR__ . '/includes/header.php';
     <h2 id="alreadyNameHeading">Welcome Back!</h2>
     <p class="already-email-text" id="alreadyEmailText"></p>
     <p class="already-desc">
-      Your KLAY account is active in demo mode. Your profile initial is shown in the top navbar.
+      Your KLAY account is active. Your profile initial is shown in the top navbar.
     </p>
     <div class="already-actions">
       <a href="shop.php" class="crextio-submit-btn">Explore Utensil Shop</a>
@@ -63,10 +63,6 @@ require __DIR__ . '/includes/header.php';
 
           <button type="submit" class="crextio-submit-btn" id="authSubmitBtn">Submit</button>
         </form>
-
-        <p style="font-size:0.78rem;color:var(--text-muted);margin-top:1rem;text-align:center;">
-          D2 demo authentication uses local browser storage. PHP/MySQL authentication will be connected in the next stage.
-        </p>
       </div>
     </div>
 

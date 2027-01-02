@@ -1,9 +1,116 @@
 <?php
 /**
  * KLAY Store — Admin Panel (D2 Frontend Prototype)
- * Note: Uses browser localStorage + static products-data.js.
- * Will connect to PHP sessions & MySQL tables in the next stage.
+ * Note: Uses PHP session authentication for admin access, plus browser localStorage
+ * and static products-data.js. Will connect to MySQL tables in the next stage.
  */
+session_start();
+
+define('KLAY_ADMIN_EMAIL', 'admin@gmail.com');
+
+// Handle sign out
+if (isset($_GET['logout'])) {
+  unset($_SESSION['klay_admin_authenticated'], $_SESSION['klay_admin_email']);
+  session_regenerate_id(true);
+  header('Location: index.php');
+  exit;
+}
+
+$loginError = '';
+$submittedEmail = '';
+
+// Handle login submission
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['admin_login'])) {
+  $submittedEmail = trim($_POST['email'] ?? '');
+  $submittedPassword = (string) ($_POST['password'] ?? '');
+
+  $emailValid = hash_equals(KLAY_ADMIN_EMAIL, strtolower($submittedEmail));
+  $passwordValid = $submittedPassword !== '';
+
+  if ($emailValid && $passwordValid) {
+    session_regenerate_id(true);
+    $_SESSION['klay_admin_authenticated'] = true;
+    $_SESSION['klay_admin_email'] = KLAY_ADMIN_EMAIL;
+    header('Location: index.php');
+    exit;
+  }
+
+  $loginError = 'Invalid email or password. Please enter admin@gmail.com and any password.';
+}
+
+// Show login screen if not authenticated
+if (empty($_SESSION['klay_admin_authenticated'])) {
+?>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Sign In — KLAY Store</title>
+  <link rel="icon" type="image/svg+xml" href="../assets/images/favicon.svg" />
+  <link rel="stylesheet" href="../assets/css/index.css" />
+  <link rel="stylesheet" href="../assets/css/Admin.css" />
+</head>
+<body class="admin-body admin-auth-page">
+  <div class="admin-auth-card">
+    <div class="admin-auth-brand">
+      <a href="../index.php" class="admin-brand-link" title="Back to KLAY Store">
+        <img src="../assets/images/KLAY_hero.png" alt="KLAY" class="admin-auth-logo" />
+      </a>
+      <span class="admin-brand-badge">Admin</span>
+    </div>
+
+    <h1 class="admin-auth-title">Admin Sign In</h1>
+    <p class="admin-auth-subtitle">Enter your administrator credentials to access the KLAY Store dashboard.</p>
+
+    <?php if ($loginError !== ''): ?>
+      <div class="admin-auth-error" role="alert"><?php echo htmlspecialchars($loginError); ?></div>
+    <?php endif; ?>
+
+    <form method="post" action="index.php" class="admin-auth-form">
+      <input type="hidden" name="admin_login" value="1" />
+
+      <div class="admin-form-field">
+        <label for="adminEmail">Email Address</label>
+        <input
+          type="email"
+          id="adminEmail"
+          name="email"
+          class="admin-input"
+          required
+          autocomplete="username"
+          placeholder="admin@gmail.com"
+          value="<?php echo htmlspecialchars($submittedEmail); ?>"
+        />
+      </div>
+
+      <div class="admin-form-field">
+        <label for="adminPassword">Password</label>
+        <input
+          type="password"
+          id="adminPassword"
+          name="password"
+          class="admin-input"
+          required
+          autocomplete="current-password"
+          placeholder="Enter your password"
+        />
+      </div>
+
+      <button type="submit" class="btn btn-primary admin-auth-submit">Sign In</button>
+    </form>
+
+    <div class="admin-auth-footer">
+      <a href="../index.php" class="admin-auth-back">&larr; Back to Storefront</a>
+    </div>
+  </div>
+</body>
+</html>
+<?php
+  exit;
+}
+
+
 $categories = [
   ['id' => 'pressure-cooker', 'label' => 'Pressure Cooker'],
   ['id' => 'rice-cooker', 'label' => 'Rice Cooker'],
@@ -64,9 +171,9 @@ $brands = ['Baltra', 'Hawkins', 'Diamond', 'Wega', 'Bagmati', 'GEM', 'Thimi Cera
       </nav>
 
       <div class="admin-sidebar-footer">
+        <a href="index.php?logout=1" class="admin-store-link admin-logout-btn">Sign Out</a>
         <a href="../index.php" class="admin-store-link">&larr; Back to Storefront</a>
         <a href="../shop.php" class="admin-store-link">Preview Live Shop</a>
-        <p class="admin-demo-note">D2 Prototype Mode<br />Data stored locally in browser</p>
       </div>
     </aside>
 

@@ -1346,7 +1346,7 @@
       renderAuthUI();
       showToast(
         mode === 'register'
-          ? `Welcome to KLAY, ${displayName}! Account created (demo mode).`
+          ? `Welcome to KLAY, ${displayName}! Account created.`
           : `Welcome back, ${displayName}!`,
         'success'
       );
